@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en-AU">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#1a2540">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="SavingsTracker">
+  <meta name="description" content="Track Australian bank savings rates, compare products and calculate your returns.">
+  <title>AU Savings Rate Tracker</title>
+  <link rel="manifest" href="manifest.json">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <style>
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body { margin: 0; padding: 0; background: #f0ede6; font-family: Georgia, serif; }
+    #root { min-height: 100vh; }
+    #install-banner {
+      display: none; position: fixed; bottom: 0; left: 0; right: 0; z-index: 9999;
+      background: #1a2540; color: #fff; padding: 14px 20px;
+      display: flex; align-items: center; justify-content: space-between;
+      border-top: 3px solid #c9a84c; gap: 12px;
+    }
+    #install-banner button {
+      background: #c9a84c; color: #1a2540; border: none; padding: 8px 18px;
+      border-radius: 6px; font-weight: 800; cursor: pointer; font-size: 13px; white-space: nowrap;
+    }
+    #install-banner .dismiss { background: transparent; color: #8899bb; font-size: 18px; padding: 4px 8px; }
+  </style>
+</head>
+<body>
+  <div id="root"></div>
+
+  <!-- Install to Home Screen Banner -->
+  <div id="install-banner" style="display:none">
+    <span style="font-size:13px">📲 Add to your home screen for the best experience</span>
+    <div style="display:flex;gap:8px">
+      <button id="install-btn">Install App</button>
+      <button class="dismiss" id="dismiss-btn">✕</button>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+
+  <script type="text/babel">
+    const { useState, useEffect } = React;
+
+const initialRates = [
+  { id: 1, bank: "ING", product: "Savings Accelerator", introRate: 5.40, ongoingRate: 3.10, introDuration: 4, conditions: "Balances $150k–$500k only", type: "intro", ageRestricted: false, lastUpdated: "2026-03-01", logo: "ING" },
+  { id: 2, bank: "UBank", product: "Save Account", introRate: 5.35, ongoingRate: 4.10, introDuration: 4, conditions: "Balances up to $1 million", type: "intro", ageRestricted: false, lastUpdated: "2026-03-01", logo: "UBK" },
+  { id: 3, bank: "Rabobank", product: "High Interest Savings", introRate: 5.35, ongoingRate: 3.70, introDuration: 4, conditions: "Reverts to standard rate after intro", type: "intro", ageRestricted: false, lastUpdated: "2026-03-01", logo: "RAB" },
+  { id: 4, bank: "Westpac", product: "Life (18–29s)", introRate: null, ongoingRate: 5.25, introDuration: null, conditions: "Grow balance + 5 purchases/month", type: "ongoing", ageRestricted: true, lastUpdated: "2026-03-01", logo: "WBC" },
+  { id: 5, bank: "Judo Bank", product: "Savings Account", introRate: null, ongoingRate: 5.10, introDuration: null, conditions: "Deposit $300/month", type: "ongoing", ageRestricted: false, lastUpdated: "2026-03-01", logo: "JDO" },
+  { id: 6, bank: "BOQ", product: "Future Saver (14–35s)", introRate: null, ongoingRate: 5.10, introDuration: null, conditions: "Deposit $1,000/month", type: "ongoing", ageRestricted: true, lastUpdated: "2026-03-01", logo: "BOQ" },
+  { id: 7, bank: "ING", product: "Savings Maximiser", introRate: null, ongoingRate: 4.80, introDuration: null, conditions: "5 transactions + $1,000 deposit/month", type: "ongoing", ageRestricted: false, lastUpdated: "2026-03-01", logo: "ING" },
+  { id: 8, bank: "AMP Bank", product: "GO Save", introRate: null, ongoingRate: 4.60, introDuration: null, conditions: "No conditions — up to $500k", type: "none", ageRestricted: false, lastUpdated: "2026-03-01", logo: "AMP" },
+  { id: 9, bank: "CommBank", product: "NetBank Saver (18–35s)", introRate: 4.85, ongoingRate: 2.50, introDuration: 5, conditions: "Must be first NetBank Saver account", type: "intro", ageRestricted: true, lastUpdated: "2026-03-01", logo: "CBA" },
+  { id: 10, bank: "CommBank", product: "GoalSaver", introRate: null, ongoingRate: 4.50, introDuration: null, conditions: "Grow balance each month", type: "ongoing", ageRestricted: false, lastUpdated: "2026-03-01", logo: "CBA" },
+  { id: 11, bank: "CommBank", product: "NetBank Saver", introRate: 4.70, ongoingRate: 2.50, introDuration: 5, conditions: "First-time account holders only", type: "intro", ageRestricted: false, lastUpdated: "2026-03-01", logo: "CBA" },
+  { id: 12, bank: "Bankwest", product: "Easy Saver", introRate: 4.65, ongoingRate: 2.35, introDuration: 4, conditions: "No conditions during intro period", type: "intro", ageRestricted: false, lastUpdated: "2026-03-01", logo: "BWA" },
+];
+
+const bankColors = {
+  ING: "#FF6200",
+  UBK: "#0070C0",
+  RAB: "#004C24",
+  WBC: "#D5001F",
+  JDO: "#1A2980",
+  BOQ: "#BE1E2D",
+  AMP: "#1C1C54",
+  CBA: "#FFCC00",
+  BWA: "#00AEEF",
+};
+
+const bankTextColors = {
+  CBA: "#222",
+};
+
+function SavingsTracker() {
+  const [rates, setRates] = useState(initialRates);
+  const [filter, setFilter] = useState("all");
+  const [noAge, setNoAge] = useState(false);
+  const [sortBy, setSortBy] = useState("rate");
+  const [showAdd, setShowAdd] = useState(false);
+  const [editId, setEditId] = useState(null);
+  const [search, setSearch] = useState("");
+  const [form, setForm] = useState({ bank: "", product: "", introRate: "", ongoingRate: "", introDuration: "", conditions: "", type: "ongoing", logo: "" });
+  const [notification, setNotification] = useState("");
+  const [depositAmount, setDepositAmount] = useState(10000);
+  const [showCalc, setShowCalc] = useState(false);
+  const [cardDeposits, setCardDeposits] = useState({});
+
+  const [pdfLoading, setPdfLoading] = useState(false);
+
+  const downloadPDF = (withDeposits, totalDeposit, totalInterest) => {
+    setPdfLoading(true);
+    const now = new Date();
+    const dateStr = now.toLocaleDateString("en-AU", { day: "2-digit", month: "long", year: "numeric" });
+    const timeStr = now.toLocaleTimeString("en-AU", { hour: "2-digit", minute: "2-digit" });
+    const blended = totalDeposit > 0 ? ((totalInterest / totalDeposit) * 100).toFixed(2) : "0.00";
+    const fmt = (n) => "$" + Number(n).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+    const rows = withDeposits.map((r, i) => {
+      const rate = r.introRate || r.ongoingRate;
+      const dep = parseFloat(cardDeposits[r.id]);
+      const ann = dep * rate / 100;
+      const bg = i % 2 === 0 ? "#f9f8f5" : "#ffffff";
+      return `<tr style="background:${bg}">
+        <td style="padding:9px 12px;font-weight:700;color:#1a2540">${r.bank}</td>
+        <td style="padding:9px 12px;color:#555">${r.product}</td>
+        <td style="padding:9px 12px;color:#1a6b3a;font-weight:800">${rate.toFixed(2)}%</td>
+        <td style="padding:9px 12px">${fmt(dep)}</td>
+        <td style="padding:9px 12px;color:#1a6b3a;font-weight:700">${fmt(ann)}</td>
+        <td style="padding:9px 12px;color:#1a6b3a">${fmt(ann / 12)}</td>
+        <td style="padding:9px 12px;font-weight:700">${fmt(dep + ann)}</td>
+      </tr>`;
+    }).join("");
+
+    const html = `<!DOCTYPE html><html><head><meta charset="utf-8">
+    <title>Savings Portfolio – ${dateStr}</title>
+    <style>
+      @media print { @page { size: A4 landscape; margin: 0; } body { margin: 0; } .no-print { display: none; } }
+      body { font-family: Georgia, serif; margin: 0; background: #fff; color: #1a1a1a; }
+      .header { background: #1a2540; color: #fff; padding: 28px 36px 20px; border-bottom: 4px solid #c9a84c; }
+      .label { font-size: 10px; letter-spacing: 3px; color: #c9a84c; text-transform: uppercase; margin-bottom: 6px; }
+      h1 { margin: 0 0 6px; font-size: 26px; }
+      .meta { color: #8899bb; font-size: 12px; }
+      .stats { display: flex; gap: 16px; padding: 20px 36px; background: #f0ede6; flex-wrap: wrap; }
+      .stat { background: #fff; border-radius: 8px; padding: 14px 20px; min-width: 140px; border-left: 4px solid #c9a84c; }
+      .stat-label { font-size: 10px; color: #888; text-transform: uppercase; letter-spacing: 1px; margin-bottom: 4px; }
+      .stat-value { font-size: 20px; font-weight: 900; color: #1a2540; }
+      .table-wrap { padding: 20px 36px; }
+      table { width: 100%; border-collapse: collapse; font-size: 13px; }
+      thead tr { background: #1a2540; }
+      thead th { padding: 10px 12px; text-align: left; color: #c9a84c; font-size: 11px; letter-spacing: 1px; text-transform: uppercase; font-weight: 700; }
+      tfoot tr { background: #1a2540; }
+      tfoot td { padding: 11px 12px; color: #c9a84c; font-weight: 800; font-size: 13px; }
+      .disclaimer { padding: 0 36px 24px; font-size: 10px; color: #aaa; font-style: italic; line-height: 1.6; }
+      .blended { display:inline-block; background:#c9a84c; color:#1a2540; font-weight:800; padding:2px 10px; border-radius:12px; font-size:13px; margin-left:8px; }
+      .print-btn { no-print; display:block; margin: 16px 36px; padding: 12px 24px; background: #1a2540; color: #c9a84c; border: none; border-radius: 8px; font-size: 14px; font-weight: 700; cursor: pointer; font-family: Georgia, serif; }
+    </style></head><body>
+    <button class="print-btn no-print" onclick="window.print()">🖨️ Print / Save as PDF</button>
+    <div class="header">
+      <div class="label">Australian Savings Monitor</div>
+      <h1>My Savings Portfolio Summary</h1>
+      <div class="meta">Generated: ${dateStr} at ${timeStr} &nbsp;·&nbsp; ${withDeposits.length} account${withDeposits.length !== 1 ? "s" : ""} &nbsp;·&nbsp; Blended rate: <span class="blended">${blended}% p.a.</span></div>
+    </div>
+    <div class="stats">
+      <div class="stat"><div class="stat-label">Total Deposited</div><div class="stat-value">${fmt(totalDeposit)}</div></div>
+      <div class="stat"><div class="stat-label">Annual Interest</div><div class="stat-value" style="color:#1a6b3a">${fmt(totalInterest)}</div></div>
+      <div class="stat"><div class="stat-label">Monthly Interest</div><div class="stat-value" style="color:#1a6b3a">${fmt(totalInterest / 12)}</div></div>
+      <div class="stat"><div class="stat-label">Balance After 1 Year</div><div class="stat-value">${fmt(totalDeposit + totalInterest)}</div></div>
+    </div>
+    <div class="table-wrap">
+      <table>
+        <thead><tr>
+          <th>Bank</th><th>Product</th><th>Rate</th><th>My Deposit</th><th>Annual Interest</th><th>Monthly</th><th>Balance After 1yr</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+        <tfoot><tr>
+          <td colspan="3">TOTAL (${withDeposits.length} account${withDeposits.length !== 1 ? "s" : ""})</td>
+          <td>${fmt(totalDeposit)}</td>
+          <td>${fmt(totalInterest)}</td>
+          <td>${fmt(totalInterest / 12)}</td>
+          <td>${fmt(totalDeposit + totalInterest)}</td>
+        </tr></tfoot>
+      </table>
+    </div>
+    <div class="disclaimer">
+      ⚠️ Estimates only, before tax. Rates subject to change — always verify directly with your bank. This is not financial advice.<br>
+      Deposits protected up to $250,000 under the Australian Government's Financial Claims Scheme.
+    </div>
+    </body></html>`;
+
+    const win = window.open("", "_blank");
+    win.document.write(html);
+    win.document.close();
+    setPdfLoading(false);
+    notify("✅ PDF report opened — click Print / Save as PDF!");
+  };
+  const setCardDeposit = (id, val) => setCardDeposits(prev => ({ ...prev, [id]: val }));
+  const getCardDeposit = (id) => cardDeposits[id] !== undefined ? cardDeposits[id] : "";
+  const calcCardInterest = (id, rate) => {
+    const amt = parseFloat(cardDeposits[id]);
+    if (!amt || isNaN(amt)) return null;
+    return (amt * rate / 100);
+  };
+  const [fetching, setFetching] = useState(false);
+  const [fetchLog, setFetchLog] = useState("");
+  const [lastFetched, setLastFetched] = useState(null);
+  const [bankSearch, setBankSearch] = useState("");
+  const [bankFetching, setBankFetching] = useState(false);
+
+  const fetchLiveRates = async () => {
+    setFetching(true);
+    setFetchLog("🌐 Searching the web for latest Australian savings rates...");
+    try {
+      const today = new Date().toLocaleDateString("en-AU", { month: "long", year: "numeric" });
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          tools: [{ type: "web_search_20250305", name: "web_search" }],
+          system: `You are a financial data assistant. Search the web for the best Australian online bank savings account interest rates as of ${today}. Return ONLY a valid JSON array (no markdown, no backticks, no explanation) of savings rate objects with this exact structure:
+[{"bank":"Bank Name","product":"Product Name","introRate":5.40,"ongoingRate":3.10,"introDuration":4,"conditions":"Brief conditions","type":"intro","ageRestricted":false}]
+Rules:
+- type must be exactly "intro", "ongoing", or "none"
+- introRate is null if no intro rate exists
+- introDuration is null if no intro period
+- ageRestricted is true if account requires specific age range
+- Include 8-12 of the best rates
+- Return ONLY the JSON array, nothing else`,
+          messages: [{ role: "user", content: `Search for best Australian savings account interest rates ${today} and return as JSON array.` }]
+        })
+      });
+
+      const data = await response.json();
+      setFetchLog("⚙️ Parsing results...");
+
+      const fullText = data.content
+        .filter(b => b.type === "text")
+        .map(b => b.text)
+        .join("");
+
+      const jsonMatch = fullText.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error("No JSON found in response");
+
+      const parsed = JSON.parse(jsonMatch[0]);
+      const today2 = new Date().toISOString().slice(0, 10);
+      const logoAbbr = (name) => name.replace(/\s+bank$/i, "").trim().slice(0, 3).toUpperCase();
+
+      const newRates = parsed.map((r, i) => ({
+        id: Date.now() + i,
+        bank: r.bank,
+        product: r.product,
+        introRate: r.introRate || null,
+        ongoingRate: r.ongoingRate,
+        introDuration: r.introDuration || null,
+        conditions: r.conditions,
+        type: r.type || "ongoing",
+        ageRestricted: r.ageRestricted || false,
+        lastUpdated: today2,
+        logo: logoAbbr(r.bank),
+      }));
+
+      setRates(newRates);
+      setLastFetched(new Date().toLocaleTimeString("en-AU"));
+      setFetchLog("");
+      notify(`✅ Updated with ${newRates.length} live rates from the web!`);
+    } catch (err) {
+      setFetchLog("");
+      notify("⚠️ Couldn't fetch live rates. Showing cached data.");
+      console.error(err);
+    }
+    setFetching(false);
+  };
+
+  const fetchBankRate = async () => {
+    if (!bankSearch.trim()) return;
+    setBankFetching(true);
+    try {
+      const today = new Date().toLocaleDateString("en-AU", { month: "long", year: "numeric" });
+      const response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          model: "claude-sonnet-4-20250514",
+          max_tokens: 1000,
+          tools: [{ type: "web_search_20250305", name: "web_search" }],
+          system: `You are a financial data assistant. Search the web for current savings account interest rates offered by "${bankSearch}" in Australia as of ${today}. Return ONLY a valid JSON array (no markdown, no backticks, no explanation) with this exact structure:
+[{"bank":"Bank Name","product":"Product Name","introRate":5.40,"ongoingRate":3.10,"introDuration":4,"conditions":"Brief conditions","type":"intro","ageRestricted":false}]
+Rules:
+- type must be exactly "intro", "ongoing", or "none"
+- introRate is null if no intro rate
+- introDuration is null if no intro period
+- ageRestricted is true if account requires a specific age bracket
+- Include ALL savings products you find for this bank
+- Return ONLY the JSON array, nothing else`,
+          messages: [{ role: "user", content: `Search for all savings account rates from "${bankSearch}" Australia ${today} and return as JSON array.` }]
+        })
+      });
+      const data = await response.json();
+      const fullText = data.content.filter(b => b.type === "text").map(b => b.text).join("");
+      const jsonMatch = fullText.match(/\[[\s\S]*\]/);
+      if (!jsonMatch) throw new Error("No JSON");
+      const parsed = JSON.parse(jsonMatch[0]);
+      const today2 = new Date().toISOString().slice(0, 10);
+      const logoAbbr = (name) => name.replace(/\s+bank$/i, "").trim().slice(0, 3).toUpperCase();
+      const newEntries = parsed.map((r, i) => ({
+        id: Date.now() + i,
+        bank: r.bank,
+        product: r.product,
+        introRate: r.introRate || null,
+        ongoingRate: r.ongoingRate,
+        introDuration: r.introDuration || null,
+        conditions: r.conditions,
+        type: r.type || "ongoing",
+        ageRestricted: r.ageRestricted || false,
+        lastUpdated: today2,
+        logo: logoAbbr(r.bank),
+      }));
+      // Remove existing entries for this bank and add new ones
+      const bankName = newEntries[0]?.bank || bankSearch;
+      setRates(prev => [...prev.filter(r => r.bank.toLowerCase() !== bankName.toLowerCase()), ...newEntries]);
+      setLastFetched(new Date().toLocaleTimeString("en-AU"));
+      notify(`✅ Found ${newEntries.length} product${newEntries.length !== 1 ? "s" : ""} for ${bankName}!`);
+      setBankSearch("");
+    } catch (err) {
+      notify(`⚠️ Couldn't find rates for "${bankSearch}". Try a different name.`);
+      console.error(err);
+    }
+    setBankFetching(false);
+  };
+
+  const notify = (msg) => {
+    setNotification(msg);
+    setTimeout(() => setNotification(""), 3000);
+  };
+
+  const filtered = rates
+    .filter(r => {
+      if (filter === "intro") return r.introRate !== null;
+      if (filter === "ongoing") return r.type === "ongoing";
+      if (filter === "none") return r.type === "none";
+      return true;
+    })
+    .filter(r => !noAge || !r.ageRestricted)
+    .filter(r => {
+      if (!search) return true;
+      return r.bank.toLowerCase().includes(search.toLowerCase()) || r.product.toLowerCase().includes(search.toLowerCase());
+    })
+    .sort((a, b) => {
+      if (sortBy === "rate") {
+        const aRate = a.introRate || a.ongoingRate;
+        const bRate = b.introRate || b.ongoingRate;
+        return bRate - aRate;
+      }
+      return a.bank.localeCompare(b.bank);
+    });
+
+  const topRate = Math.max(...rates.map(r => r.introRate || r.ongoingRate));
+
+  const handleSave = () => {
+    if (!form.bank || !form.product) return;
+    const logoAuto = form.logo || form.bank.slice(0, 3).toUpperCase();
+    if (editId !== null) {
+      setRates(rates.map(r => r.id === editId ? { ...r, ...form, introRate: form.introRate ? parseFloat(form.introRate) : null, ongoingRate: parseFloat(form.ongoingRate), introDuration: form.introDuration ? parseInt(form.introDuration) : null, logo: logoAuto, lastUpdated: new Date().toISOString().slice(0, 10) } : r));
+      notify("Rate updated ✓");
+    } else {
+      setRates([...rates, { ...form, id: Date.now(), introRate: form.introRate ? parseFloat(form.introRate) : null, ongoingRate: parseFloat(form.ongoingRate), introDuration: form.introDuration ? parseInt(form.introDuration) : null, logo: logoAuto, lastUpdated: new Date().toISOString().slice(0, 10) }]);
+      notify("Rate added ✓");
+    }
+    setForm({ bank: "", product: "", introRate: "", ongoingRate: "", introDuration: "", conditions: "", type: "ongoing", logo: "" });
+    setShowAdd(false);
+    setEditId(null);
+  };
+
+  const handleEdit = (r) => {
+    setForm({ bank: r.bank, product: r.product, introRate: r.introRate || "", ongoingRate: r.ongoingRate, introDuration: r.introDuration || "", conditions: r.conditions, type: r.type, logo: r.logo });
+    setEditId(r.id);
+    setShowAdd(true);
+  };
+
+  const handleDelete = (id) => {
+    setRates(rates.filter(r => r.id !== id));
+    notify("Rate removed");
+  };
+
+  const calcInterest = (rate) => ((depositAmount * rate) / 100).toFixed(2);
+
+  return (
+    <div style={{ fontFamily: "'Georgia', 'Times New Roman', serif", minHeight: "100vh", background: "#f0ede6", color: "#1a1a1a" }}>
+      <style>{`@keyframes spin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }`}</style>
+      {/* Header */}
+      <div style={{ background: "#1a2540", padding: "32px 24px 24px", borderBottom: "4px solid #c9a84c" }}>
+        <div style={{ maxWidth: 900, margin: "0 auto" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12 }}>
+            <div>
+              <div style={{ fontFamily: "'Georgia', serif", fontSize: 11, letterSpacing: 4, color: "#c9a84c", textTransform: "uppercase", marginBottom: 8 }}>Australian Savings Monitor</div>
+              <h1 style={{ margin: 0, fontSize: 32, fontWeight: 700, color: "#fff", letterSpacing: -0.5 }}>Rate Tracker</h1>
+              <div style={{ color: "#8899bb", fontSize: 13, marginTop: 6 }}>Online bank savings rates · Updated March 2026</div>
+            </div>
+            <div style={{ background: "#c9a84c", borderRadius: 8, padding: "14px 20px", textAlign: "center" }}>
+              <div style={{ fontSize: 11, color: "#1a2540", fontWeight: 700, letterSpacing: 2, textTransform: "uppercase" }}>Top Rate</div>
+              <div style={{ fontSize: 36, fontWeight: 900, color: "#1a2540", lineHeight: 1 }}>{topRate.toFixed(2)}%</div>
+              <div style={{ fontSize: 10, color: "#1a2540", opacity: 0.7 }}>p.a.</div>
+            </div>
+          </div>
+          <div style={{ marginTop: 16, display: "flex", flexDirection: "column", gap: 10 }}>
+            {/* Row 1: Fetch all */}
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+              <button
+                onClick={fetchLiveRates}
+                disabled={fetching || bankFetching}
+                style={{
+                  padding: "10px 20px", borderRadius: 8,
+                  background: fetching ? "#334" : "linear-gradient(135deg, #00b4d8, #0077b6)",
+                  color: "#fff", border: "none", cursor: fetching ? "not-allowed" : "pointer",
+                  fontWeight: 700, fontSize: 13, letterSpacing: 0.5,
+                  display: "flex", alignItems: "center", gap: 8,
+                  boxShadow: fetching ? "none" : "0 2px 12px rgba(0,180,216,0.4)",
+                  transition: "all 0.2s", whiteSpace: "nowrap"
+                }}
+              >
+                {fetching
+                  ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite" }}>⟳</span> Fetching all rates...</>
+                  : <><span>🌐</span> Fetch All Best Rates</>}
+              </button>
+              <div style={{ fontSize: 11, color: "#8899bb" }}>Searches entire web for top AU savings rates</div>
+            </div>
+
+            {/* Row 2: Search specific bank */}
+            <div style={{ display: "flex", alignItems: "center", gap: 10, flexWrap: "wrap" }}>
+              <div style={{ display: "flex", alignItems: "center", background: "rgba(255,255,255,0.08)", border: "1.5px solid rgba(201,168,76,0.4)", borderRadius: 8, overflow: "hidden", flex: 1, maxWidth: 340 }}>
+                <span style={{ padding: "0 12px", fontSize: 16 }}>🔍</span>
+                <input
+                  type="text"
+                  placeholder="Search a specific bank e.g. Macquarie, ANZ..."
+                  value={bankSearch}
+                  onChange={e => setBankSearch(e.target.value)}
+                  onKeyDown={e => e.key === "Enter" && fetchBankRate()}
+                  style={{
+                    flex: 1, border: "none", outline: "none", background: "transparent",
+                    color: "#fff", fontSize: 13, padding: "10px 8px 10px 0",
+                    fontFamily: "Georgia, serif"
+                  }}
+                />
+              </div>
+              <button
+                onClick={fetchBankRate}
+                disabled={!bankSearch.trim() || bankFetching || fetching}
+                style={{
+                  padding: "10px 18px", borderRadius: 8,
+                  background: bankFetching ? "#334" : !bankSearch.trim() ? "#334" : "linear-gradient(135deg, #c9a84c, #a07830)",
+                  color: bankFetching || !bankSearch.trim() ? "#888" : "#1a2540",
+                  border: "none", cursor: (!bankSearch.trim() || bankFetching) ? "not-allowed" : "pointer",
+                  fontWeight: 700, fontSize: 13, display: "flex", alignItems: "center", gap: 8,
+                  boxShadow: bankSearch.trim() && !bankFetching ? "0 2px 12px rgba(201,168,76,0.35)" : "none",
+                  transition: "all 0.2s", whiteSpace: "nowrap"
+                }}
+              >
+                {bankFetching
+                  ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite" }}>⟳</span> Searching...</>
+                  : <>Search Bank</>}
+              </button>
+              <div style={{ fontSize: 11, color: "#8899bb" }}>Adds results to your tracker</div>
+            </div>
+
+            {/* Status row */}
+            <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+              {lastFetched && !fetching && !bankFetching && (
+                <span style={{ fontSize: 11, color: "#8899bb" }}>Last fetched: {lastFetched}</span>
+              )}
+              {fetchLog && <span style={{ fontSize: 12, color: "#c9a84c", fontStyle: "italic" }}>{fetchLog}</span>}
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Notification */}
+      {notification && (
+        <div style={{ background: "#2d6a4f", color: "#fff", textAlign: "center", padding: "10px", fontSize: 14, fontWeight: 600 }}>
+          {notification}
+        </div>
+      )}
+
+      <div style={{ maxWidth: 900, margin: "0 auto", padding: "24px 16px" }}>
+
+        {/* Controls */}
+        <div style={{ display: "flex", gap: 10, flexWrap: "wrap", marginBottom: 14, alignItems: "center" }}>
+          <input
+            placeholder="Search bank or product..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+            style={{ flex: 1, minWidth: 180, padding: "10px 14px", borderRadius: 6, border: "1.5px solid #ccc", background: "#fff", fontSize: 14, fontFamily: "Georgia, serif" }}
+          />
+          <select value={sortBy} onChange={e => setSortBy(e.target.value)} style={{ padding: "10px 14px", borderRadius: 6, border: "1.5px solid #ccc", background: "#fff", fontSize: 14, fontFamily: "Georgia, serif" }}>
+            <option value="rate">Sort: Best Rate</option>
+            <option value="alpha">Sort: A–Z</option>
+          </select>
+          <button onClick={() => setShowCalc(!showCalc)} style={{ padding: "10px 16px", borderRadius: 6, background: "#1a2540", color: "#c9a84c", border: "none", cursor: "pointer", fontWeight: 700, fontSize: 13, letterSpacing: 1 }}>
+            {showCalc ? "Hide Calc" : "💰 Calculator"}
+          </button>
+          <button onClick={() => { setShowAdd(!showAdd); setEditId(null); setForm({ bank: "", product: "", introRate: "", ongoingRate: "", introDuration: "", conditions: "", type: "ongoing", logo: "" }); }} style={{ padding: "10px 16px", borderRadius: 6, background: "#c9a84c", color: "#1a2540", border: "none", cursor: "pointer", fontWeight: 700, fontSize: 13, letterSpacing: 1 }}>
+            {showAdd && editId === null ? "Cancel" : "+ Add Rate"}
+          </button>
+        </div>
+
+        {/* Filter Pills */}
+        {(() => {
+          const filterOptions = [
+            { value: "all", label: "All Accounts", icon: "🏦", count: rates.length },
+            { value: "intro", label: "Introductory Rates", icon: "⏱️", count: rates.filter(r => r.introRate !== null).length },
+            { value: "ongoing", label: "Conditional Ongoing", icon: "✅", count: rates.filter(r => r.type === "ongoing").length },
+            { value: "none", label: "No Conditions", icon: "🟢", count: rates.filter(r => r.type === "none").length },
+          ];
+          return (
+            <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 12 }}>
+              {filterOptions.map(opt => {
+                const active = filter === opt.value;
+                return (
+                  <button
+                    key={opt.value}
+                    onClick={() => setFilter(opt.value)}
+                    style={{
+                      padding: "9px 16px",
+                      borderRadius: 30,
+                      border: active ? "2px solid #1a2540" : "2px solid #ddd",
+                      background: active ? "#1a2540" : "#fff",
+                      color: active ? "#c9a84c" : "#555",
+                      fontFamily: "Georgia, serif",
+                      fontSize: 13,
+                      fontWeight: active ? 700 : 500,
+                      cursor: "pointer",
+                      display: "flex",
+                      alignItems: "center",
+                      gap: 6,
+                      transition: "all 0.15s",
+                      boxShadow: active ? "0 2px 10px rgba(26,37,64,0.18)" : "none",
+                    }}
+                  >
+                    <span>{opt.icon}</span>
+                    <span>{opt.label}</span>
+                    <span style={{
+                      background: active ? "#c9a84c" : "#eee",
+                      color: active ? "#1a2540" : "#888",
+                      borderRadius: 12,
+                      padding: "1px 8px",
+                      fontSize: 11,
+                      fontWeight: 800,
+                    }}>{opt.count}</span>
+                  </button>
+                );
+              })}
+            </div>
+          );
+        })()}
+
+        {/* Age Restriction Toggle */}
+        <div style={{ display: "flex", alignItems: "center", gap: 10, marginBottom: 20 }}>
+          <button
+            onClick={() => setNoAge(!noAge)}
+            style={{
+              padding: "9px 16px",
+              borderRadius: 30,
+              border: noAge ? "2px solid #7c3aed" : "2px solid #ddd",
+              background: noAge ? "#7c3aed" : "#fff",
+              color: noAge ? "#fff" : "#555",
+              fontFamily: "Georgia, serif",
+              fontSize: 13,
+              fontWeight: noAge ? 700 : 500,
+              cursor: "pointer",
+              display: "flex",
+              alignItems: "center",
+              gap: 6,
+              transition: "all 0.15s",
+              boxShadow: noAge ? "0 2px 10px rgba(124,58,237,0.25)" : "none",
+            }}
+          >
+            <span>🚫</span>
+            <span>No Age Restrictions</span>
+            <span style={{
+              background: noAge ? "rgba(255,255,255,0.25)" : "#eee",
+              color: noAge ? "#fff" : "#888",
+              borderRadius: 12,
+              padding: "1px 8px",
+              fontSize: 11,
+              fontWeight: 800,
+            }}>{rates.filter(r => !r.ageRestricted).length}</span>
+          </button>
+          {noAge && (
+            <span style={{ fontSize: 12, color: "#7c3aed", fontStyle: "italic" }}>
+              Hiding age-restricted accounts (Westpac Life 18–29s, BOQ Future Saver 14–35s, CommBank NetBank Saver 18–35s)
+            </span>
+          )}
+        </div>
+        {showCalc && (
+          <div style={{ background: "#fff", border: "1.5px solid #c9a84c", borderRadius: 10, padding: 20, marginBottom: 20 }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 12, color: "#1a2540" }}>📊 Interest Calculator</div>
+            <div style={{ display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap", marginBottom: 16 }}>
+              <label style={{ fontSize: 14 }}>Deposit amount: <strong>${depositAmount.toLocaleString()}</strong></label>
+              <input type="range" min={1000} max={500000} step={1000} value={depositAmount} onChange={e => setDepositAmount(Number(e.target.value))} style={{ flex: 1, minWidth: 200 }} />
+            </div>
+            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(180px, 1fr))", gap: 10 }}>
+              {filtered.slice(0, 6).map(r => {
+                const rate = r.introRate || r.ongoingRate;
+                return (
+                  <div key={r.id} style={{ background: "#f0ede6", borderRadius: 8, padding: "12px 14px" }}>
+                    <div style={{ fontSize: 12, color: "#666", marginBottom: 4 }}>{r.bank}</div>
+                    <div style={{ fontWeight: 800, fontSize: 18, color: "#1a2540" }}>${parseFloat(calcInterest(rate)).toLocaleString()}</div>
+                    <div style={{ fontSize: 11, color: "#888" }}>per year @ {rate}%</div>
+                  </div>
+                );
+              })}
+            </div>
+            <div style={{ fontSize: 11, color: "#999", marginTop: 10 }}>*Estimated annual interest, before tax. Shown for top results.</div>
+          </div>
+        )}
+
+        {/* Add/Edit Form */}
+        {showAdd && (
+          <div style={{ background: "#fff", border: "1.5px solid #c9a84c", borderRadius: 10, padding: 20, marginBottom: 20 }}>
+            <div style={{ fontWeight: 700, fontSize: 16, marginBottom: 16, color: "#1a2540" }}>{editId ? "Edit Rate" : "Add New Rate"}</div>
+            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12 }}>
+              <input placeholder="Bank name *" value={form.bank} onChange={e => setForm({ ...form, bank: e.target.value })} style={inputStyle} />
+              <input placeholder="Product name *" value={form.product} onChange={e => setForm({ ...form, product: e.target.value })} style={inputStyle} />
+              <input placeholder="Intro rate % (optional)" type="number" value={form.introRate} onChange={e => setForm({ ...form, introRate: e.target.value })} style={inputStyle} />
+              <input placeholder="Ongoing rate % *" type="number" value={form.ongoingRate} onChange={e => setForm({ ...form, ongoingRate: e.target.value })} style={inputStyle} />
+              <input placeholder="Intro duration (months)" type="number" value={form.introDuration} onChange={e => setForm({ ...form, introDuration: e.target.value })} style={inputStyle} />
+              <select value={form.type} onChange={e => setForm({ ...form, type: e.target.value })} style={inputStyle}>
+                <option value="intro">Introductory</option>
+                <option value="ongoing">Conditional Ongoing</option>
+                <option value="none">No Conditions</option>
+              </select>
+              <input placeholder="Conditions / eligibility" value={form.conditions} onChange={e => setForm({ ...form, conditions: e.target.value })} style={{ ...inputStyle, gridColumn: "1 / -1" }} />
+            </div>
+            <div style={{ marginTop: 14, display: "flex", gap: 10 }}>
+              <button onClick={handleSave} style={{ padding: "10px 24px", background: "#1a2540", color: "#c9a84c", border: "none", borderRadius: 6, fontWeight: 700, cursor: "pointer", fontSize: 14 }}>
+                {editId ? "Update" : "Save Rate"}
+              </button>
+              <button onClick={() => { setShowAdd(false); setEditId(null); }} style={{ padding: "10px 18px", background: "#eee", color: "#333", border: "none", borderRadius: 6, cursor: "pointer", fontSize: 14 }}>
+                Cancel
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Results count */}
+        <div style={{ fontSize: 12, color: "#888", marginBottom: 12, letterSpacing: 1, textTransform: "uppercase" }}>
+          Showing {filtered.length} of {rates.length} rates
+        </div>
+
+        {/* Rate Cards */}
+        <div style={{ display: "grid", gap: 12 }}>
+          {filtered.map((r) => {
+            const displayRate = r.introRate || r.ongoingRate;
+            const isTop = displayRate === topRate;
+            const logoColor = bankColors[r.logo] || "#555";
+            const logoTextColor = bankTextColors[r.logo] || "#fff";
+            const interest = calcCardInterest(r.id, displayRate);
+            const monthlyInterest = interest !== null ? interest / 12 : null;
+            const hasDeposit = getCardDeposit(r.id) !== "";
+
+            return (
+              <div key={r.id} style={{ background: "#fff", borderRadius: 10, border: isTop ? "2px solid #c9a84c" : "1.5px solid #e0ddd8", boxShadow: isTop ? "0 4px 20px rgba(201,168,76,0.15)" : "0 1px 4px rgba(0,0,0,0.06)", position: "relative", overflow: "hidden" }}>
+                {isTop && <div style={{ position: "absolute", top: 0, left: 0, background: "#c9a84c", color: "#1a2540", fontSize: 10, fontWeight: 800, letterSpacing: 2, padding: "3px 12px", borderRadius: "0 0 8px 0", textTransform: "uppercase" }}>⭐ Top Rate</div>}
+
+                <div style={{ padding: "18px 20px", display: "grid", gridTemplateColumns: "auto 1fr auto", gap: 16, alignItems: "start" }}>
+                  {/* Logo */}
+                  <div style={{ width: 52, height: 52, borderRadius: 10, background: logoColor, display: "flex", alignItems: "center", justifyContent: "center", color: logoTextColor, fontWeight: 900, fontSize: 12, letterSpacing: 0.5, flexShrink: 0, marginTop: isTop ? 14 : 0 }}>
+                    {r.logo}
+                  </div>
+
+                  {/* Info */}
+                  <div style={{ marginTop: isTop ? 14 : 0 }}>
+                    <div style={{ fontWeight: 700, fontSize: 16, color: "#1a2540" }}>{r.bank}</div>
+                    <div style={{ fontSize: 13, color: "#666", marginBottom: 4 }}>{r.product}</div>
+                    <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+                      {r.introRate && <span style={{ background: "#fff3cd", color: "#856404", fontSize: 11, padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>Intro: {r.introRate}% for {r.introDuration}mo</span>}
+                      {r.type === "none" && <span style={{ background: "#d1e7dd", color: "#0a3622", fontSize: 11, padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>No conditions</span>}
+                      {r.type === "ongoing" && <span style={{ background: "#cfe2ff", color: "#084298", fontSize: 11, padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>Conditional</span>}
+                      {r.ageRestricted && <span style={{ background: "#f3e8ff", color: "#6b21a8", fontSize: 11, padding: "2px 8px", borderRadius: 12, fontWeight: 600 }}>🔞 Age restricted</span>}
+                      <span style={{ fontSize: 11, color: "#aaa" }}>Updated {r.lastUpdated}</span>
+                    </div>
+                    <div style={{ fontSize: 12, color: "#777", marginTop: 4 }}>{r.conditions}</div>
+                  </div>
+
+                  {/* Rate + Actions */}
+                  <div style={{ textAlign: "right", flexShrink: 0, marginTop: isTop ? 14 : 0 }}>
+                    <div style={{ fontSize: 30, fontWeight: 900, color: isTop ? "#c9a84c" : "#1a2540", lineHeight: 1 }}>{displayRate.toFixed(2)}%</div>
+                    <div style={{ fontSize: 11, color: "#aaa", marginBottom: 6 }}>p.a.</div>
+                    {r.introRate && r.ongoingRate && <div style={{ fontSize: 11, color: "#999", marginBottom: 6 }}>Then {r.ongoingRate.toFixed(2)}%</div>}
+                    <div style={{ display: "flex", gap: 6, justifyContent: "flex-end" }}>
+                      <button onClick={() => handleEdit(r)} style={{ padding: "4px 10px", fontSize: 11, background: "#f0ede6", border: "none", borderRadius: 5, cursor: "pointer", color: "#444" }}>Edit</button>
+                      <button onClick={() => handleDelete(r.id)} style={{ padding: "4px 10px", fontSize: 11, background: "#fee2e2", border: "none", borderRadius: 5, cursor: "pointer", color: "#991b1b" }}>Remove</button>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Deposit + Interest Row */}
+                <div style={{ borderTop: "1px solid #f0ede6", background: hasDeposit ? "#f8f6ff" : "#fafaf8", padding: "12px 20px", display: "flex", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
+                  <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
+                    <span style={{ fontSize: 13, color: "#555", fontWeight: 600 }}>💰 My deposit:</span>
+                    <div style={{ display: "flex", alignItems: "center", background: "#fff", border: "1.5px solid #ccc", borderRadius: 6, overflow: "hidden" }}>
+                      <span style={{ padding: "6px 8px", background: "#f0ede6", color: "#666", fontSize: 13, fontWeight: 700 }}>$</span>
+                      <input
+                        type="number"
+                        placeholder="Enter amount"
+                        value={getCardDeposit(r.id)}
+                        onChange={e => setCardDeposit(r.id, e.target.value)}
+                        style={{ border: "none", outline: "none", padding: "6px 10px", fontSize: 14, fontFamily: "Georgia, serif", width: 130, background: "transparent" }}
+                      />
+                    </div>
+                  </div>
+                  {interest !== null ? (
+                    <div style={{ display: "flex", gap: 16, flexWrap: "wrap" }}>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 11, color: "#888", textTransform: "uppercase", letterSpacing: 1 }}>Annual interest</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: "#1a6b3a" }}>${interest.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 11, color: "#888", textTransform: "uppercase", letterSpacing: 1 }}>Monthly</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: "#1a6b3a" }}>${monthlyInterest.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      </div>
+                      <div style={{ textAlign: "center" }}>
+                        <div style={{ fontSize: 11, color: "#888", textTransform: "uppercase", letterSpacing: 1 }}>Balance after 1yr</div>
+                        <div style={{ fontSize: 20, fontWeight: 900, color: "#1a2540" }}>${(parseFloat(getCardDeposit(r.id)) + interest).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</div>
+                      </div>
+                    </div>
+                  ) : (
+                    <div style={{ fontSize: 12, color: "#bbb", fontStyle: "italic" }}>Enter a deposit amount to see your estimated returns</div>
+                  )}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+
+        {filtered.length === 0 && (
+          <div style={{ textAlign: "center", padding: "60px 20px", color: "#aaa", fontSize: 16 }}>
+            No rates found. Try adjusting your filters.
+          </div>
+        )}
+
+        {/* Live Summary Table */}
+        {(() => {
+          const withDeposits = filtered.filter(r => parseFloat(getCardDeposit(r.id)) > 0);
+          if (withDeposits.length === 0) return null;
+          const totalDeposit = withDeposits.reduce((sum, r) => sum + parseFloat(getCardDeposit(r.id)), 0);
+          const totalInterest = withDeposits.reduce((sum, r) => sum + calcCardInterest(r.id, r.introRate || r.ongoingRate), 0);
+          return (
+            <div style={{ marginTop: 32, background: "#1a2540", borderRadius: 12, padding: 24, color: "#fff" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", flexWrap: "wrap", gap: 12, marginBottom: 16 }}>
+                <div>
+                  <div style={{ fontSize: 11, letterSpacing: 3, color: "#c9a84c", textTransform: "uppercase", marginBottom: 4 }}>Live Summary</div>
+                  <div style={{ fontSize: 18, fontWeight: 700 }}>Your Savings Portfolio</div>
+                </div>
+                <button
+                  onClick={() => downloadPDF(withDeposits, totalDeposit, totalInterest)}
+                  disabled={pdfLoading}
+                  style={{
+                    padding: "10px 18px", borderRadius: 8,
+                    background: pdfLoading ? "#334" : "linear-gradient(135deg, #c9a84c, #a07830)",
+                    color: pdfLoading ? "#888" : "#1a2540", border: "none", cursor: pdfLoading ? "not-allowed" : "pointer",
+                    fontWeight: 800, fontSize: 13, display: "flex", alignItems: "center", gap: 8,
+                    boxShadow: pdfLoading ? "none" : "0 2px 12px rgba(201,168,76,0.35)", transition: "all 0.2s"
+                  }}
+                >
+                  {pdfLoading
+                    ? <><span style={{ display: "inline-block", animation: "spin 1s linear infinite" }}>⟳</span> Preparing PDF...</>
+                    : <><span>⬇</span> Download PDF</>}
+                </button>
+              </div>
+              <div style={{ overflowX: "auto" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 13 }}>
+                  <thead>
+                    <tr style={{ borderBottom: "2px solid #c9a84c" }}>
+                      {["Bank", "Product", "Rate", "My Deposit", "Annual Interest", "Monthly", "Balance After 1yr"].map(h => (
+                        <th key={h} style={{ padding: "8px 12px", textAlign: "left", color: "#c9a84c", fontWeight: 700, fontSize: 11, letterSpacing: 1, textTransform: "uppercase", whiteSpace: "nowrap" }}>{h}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {withDeposits.map((r, i) => {
+                      const rate = r.introRate || r.ongoingRate;
+                      const dep = parseFloat(getCardDeposit(r.id));
+                      const ann = calcCardInterest(r.id, rate);
+                      return (
+                        <tr key={r.id} style={{ borderBottom: "1px solid rgba(255,255,255,0.08)", background: i % 2 === 0 ? "rgba(255,255,255,0.03)" : "transparent" }}>
+                          <td style={{ padding: "10px 12px", fontWeight: 700 }}>{r.bank}</td>
+                          <td style={{ padding: "10px 12px", color: "#8899bb" }}>{r.product}</td>
+                          <td style={{ padding: "10px 12px", color: "#c9a84c", fontWeight: 800 }}>{rate.toFixed(2)}%</td>
+                          <td style={{ padding: "10px 12px" }}>${dep.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: "10px 12px", color: "#4ade80", fontWeight: 700 }}>${ann.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: "10px 12px", color: "#86efac" }}>${(ann / 12).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                          <td style={{ padding: "10px 12px", fontWeight: 700 }}>${(dep + ann).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                  <tfoot>
+                    <tr style={{ borderTop: "2px solid #c9a84c" }}>
+                      <td colSpan={3} style={{ padding: "12px 12px", fontWeight: 800, color: "#c9a84c", fontSize: 14 }}>TOTAL ({withDeposits.length} account{withDeposits.length > 1 ? "s" : ""})</td>
+                      <td style={{ padding: "12px 12px", fontWeight: 800, fontSize: 14 }}>${totalDeposit.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: "12px 12px", fontWeight: 800, fontSize: 14, color: "#4ade80" }}>${totalInterest.toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: "12px 12px", fontWeight: 800, fontSize: 14, color: "#86efac" }}>${(totalInterest / 12).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                      <td style={{ padding: "12px 12px", fontWeight: 800, fontSize: 14 }}>${(totalDeposit + totalInterest).toLocaleString("en-AU", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</td>
+                    </tr>
+                    <tr>
+                      <td colSpan={7} style={{ padding: "8px 12px", fontSize: 11, color: "#8899bb", fontStyle: "italic" }}>
+                        Effective blended rate: {totalDeposit > 0 ? ((totalInterest / totalDeposit) * 100).toFixed(2) : "0.00"}% p.a. · Estimates only, before tax. Always verify with your bank.
+                      </td>
+                    </tr>
+                  </tfoot>
+                </table>
+              </div>
+            </div>
+          );
+        })()}
+
+        {/* Footer */}
+        <div style={{ marginTop: 32, padding: "16px 0", borderTop: "1px solid #ddd", fontSize: 11, color: "#aaa", textAlign: "center", lineHeight: 1.8 }}>
+          ⚠️ Rates are indicative only and subject to change. Always verify directly with the provider.<br />
+          Deposits protected up to $250,000 under the Australian Government's Financial Claims Scheme.<br />
+          This app is not financial advice. For live comparisons visit finder.com.au · canstar.com.au · savings.com.au
+        </div>
+      </div>
+    </div>
+  );
+}
+
+const inputStyle = {
+  padding: "10px 12px",
+  borderRadius: 6,
+  border: "1.5px solid #ddd",
+  fontSize: 14,
+  fontFamily: "Georgia, serif",
+  width: "100%",
+  boxSizing: "border-box",
+};
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(React.createElement(SavingsTracker));
+  </script>
+
+  <script>
+    // Service Worker
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      });
+    }
+
+    // PWA Install Banner
+    let deferredPrompt;
+    const banner = document.getElementById('install-banner');
+    const installBtn = document.getElementById('install-btn');
+    const dismissBtn = document.getElementById('dismiss-btn');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      banner.style.display = 'flex';
+    });
+
+    installBtn.addEventListener('click', async () => {
+      banner.style.display = 'none';
+      if (deferredPrompt) {
+        deferredPrompt.prompt();
+        await deferredPrompt.userChoice;
+        deferredPrompt = null;
+      }
+    });
+
+    dismissBtn.addEventListener('click', () => {
+      banner.style.display = 'none';
+    });
+
+    window.addEventListener('appinstalled', () => {
+      banner.style.display = 'none';
+    });
+  </script>
+</body>
+</html>
